@@ -2,6 +2,7 @@ cff-version: 1.2.0
 message: "If you use this code or data, please cite the paper."
 title: "FedAlign: code and run records for 'Does Perplexity Predict Protection?'"
 type: software
+license: MIT
 authors:
   - family-names: Naseer
     given-names: Kiran

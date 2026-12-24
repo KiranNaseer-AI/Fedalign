@@ -51,16 +51,16 @@ def load():
 DF, VALID = load()
 
 
-def finals(metric):
-    col = f"{metric}__min"
+def finals(metric, agg="min"):
+    col = f"{metric}__{agg}"
     f = DF[DF[col].notna()].sort_values("round").groupby("run_id", as_index=False).last()
     return f[f.run_id.isin(VALID)]
 
 
-def eff(d, b, metric="clientclass_f1", algo="fedavg", tag="", alpha=0.1, minn=2):
+def eff(d, b, metric="clientclass_f1", algo="fedavg", tag="", alpha=0.1, minn=2, agg="min"):
     """Paired effect against the TextCNN baseline at the same tag and alpha."""
-    col = f"{metric}__min"
-    f = finals(metric)
+    col = f"{metric}__{agg}"
+    f = finals(metric, agg)
     s = f[(f.alpha == alpha) & (f.algo == algo) & (f.tag == tag)]
     s = s.sort_values("round").drop_duplicates(["dataset", "model", "seed"], keep="last")
     fm = s[(s.dataset == d) & (s.model == b)].set_index("seed")[col]
@@ -190,6 +190,100 @@ open(f"{OUT}/B2_k50.tex", "w").write(wrap(
     "Client-count check, paired against the matched-baseline design used throughout "
     "this paper (K=50 effects use the K=50 TextCNN baseline).",
     "tab:B2", "lrrr"))
+
+
+# ---- A4: tenth percentile (P10) of client-class macro-F1 --------------------
+A4 = [("agnews", "roberta"), ("agnews", "bertweet"), ("agnews", "pubmedbert"),
+      ("sent140", "roberta"), ("sent140", "bertweet"), ("sent140", "pubmedbert"),
+      ("pubmed", "pubmedbert"), ("pubmed", "roberta"), ("pubmed", "bertweet")]
+lines = ["Dataset & Backbone & Effect & $p$ \\\\\n\\midrule\n"]
+for d, b in A4:
+    c = eff(d, b, agg="p10", minn=3)
+    if c:
+        lines.append(f"{NICE[d]} & {NICE[b]} & {fmt(c['e'])} & {c['p']:.4f} \\\\\n")
+open(f"{OUT}/A4_p10.tex", "w").write(wrap(
+    "".join(lines),
+    "Worst-client benefit under the tenth percentile (P10) of client-class macro-F1. "
+    "Paired difference against TextCNN, $\\alpha=0.1$, five seeds.",
+    "tab:A4", "llrr"))
+
+# ---- A5: local-only (no aggregation) against the TextCNN FedAvg baseline ----
+def finals_agg(metric="clientclass_f1", agg="min"):
+    return finals(metric, agg)
+def local_vs_fed(d, b):
+    col = "clientclass_f1__min"
+    f = finals("clientclass_f1")
+    f = f[(f.alpha == 0.1) & (f.tag == "") & (f.dataset == d)]
+    f = f.sort_values("round").drop_duplicates(["model", "algo", "seed"], keep="last")
+    lo = f[(f.algo == "local_only") & (f.model == b)].set_index("seed")[col]
+    fe = f[(f.algo == "fedavg") & (f.model == "textcnn")].set_index("seed")[col]
+    k = sorted(set(lo.index) & set(fe.index))
+    if len(k) < 3:
+        return None
+    x = lo.loc[k].values - fe.loc[k].values
+    gt = sum(1 for u in lo.loc[k] for v in fe.loc[k] if u > v)
+    lt = sum(1 for u in lo.loc[k] for v in fe.loc[k] if u < v)
+    return x.mean(), (gt - lt) / (len(k) * len(k))
+A5 = [("agnews", "roberta"), ("sent140", "bertweet"), ("pubmed", "pubmedbert"),
+      ("pubmed", "bertweet"), ("sent140", "pubmedbert")]
+lines = ["Cell & Effect & Cliff's $\\delta$ \\\\\n\\midrule\n"]
+for d, b in A5:
+    r = local_vs_fed(d, b)
+    if r:
+        lines.append(f"{NICE[d]} $\\times$ {NICE[b]} & ${r[0]:+.3f}$ & ${r[1]:+.2f}$ \\\\\n".replace("+", "$+$", 0))
+open(f"{OUT}/A5_localonly.tex", "w").write(wrap(
+    "".join(lines),
+    "Worst-client effect (P3) with aggregation removed: local-only training of the backbone "
+    "against the TextCNN FedAvg baseline on the identical partition, five seeds.",
+    "tab:A5", "lrr"))
+
+# ---- A7: dispersion reduction relative to TextCNN ---------------------------
+A7 = [("agnews", "roberta"), ("agnews", "bertweet"), ("agnews", "distilbert"),
+      ("agnews", "pubmedbert"), ("sent140", "roberta"), ("sent140", "bertweet"),
+      ("sent140", "pubmedbert"), ("pubmed", "roberta"), ("pubmed", "bertweet"),
+      ("pubmed", "pubmedbert")]
+lines = ["Dataset & Backbone & Gap reduction & Gini reduction \\\\\n\\midrule\n"]
+for d, b in A7:
+    tg = "continuity" if b == "distilbert" else ""
+    g = eff(d, b, agg="gap", tag=tg, minn=3)
+    n = eff(d, b, agg="gini", tag=tg, minn=3)
+    if g and n:
+        lab = NICE[b] + (" (held out)" if b == "distilbert" else "")
+        # reduction = baseline minus model, i.e. minus the paired effect
+        lines.append(f"{NICE[d]} & {lab} & ${-g['e']:+.4f}$ & ${-n['e']:+.4f}$ \\\\\n")
+open(f"{OUT}/A7_dispersion.tex", "w").write(wrap(
+    "".join(lines),
+    "Reduction in cross-client dispersion relative to TextCNN (max-min gap and Gini "
+    "coefficient of client-class macro-F1 across the ten clients), $\\alpha=0.1$.",
+    "tab:A7", "llrr"))
+
+# ---- A8: optimizer steps per client per round (AG News x RoBERTa, seed 0) ----
+import math
+rec = None
+for line in open(f"{DRIVE}/results.jsonl"):
+    try:
+        r = json.loads(line)
+    except json.JSONDecodeError:
+        continue
+    if (r.get("dataset") == "agnews" and r.get("model") == "roberta" and r.get("algo") == "fedavg"
+            and r.get("alpha") == 0.1 and r.get("seed") == 0 and r.get("tag") == ""
+            and r.get("per_client") and r["run_id"] in VALID):
+        rec = r
+        break
+if rec:
+    cl = sorted(rec["per_client"], key=lambda c: c["n_train"])
+    BATCH, TARGET = 32, 60
+    lines = ["Client & $n_{\\text{train}}$ & Steps (matched-epochs) & Steps (matched-steps, target$=$60) \\\\\n\\midrule\n"]
+    t1 = t2 = 0
+    for c in cl:
+        s1 = math.ceil(c["n_train"] / BATCH); s2 = min(s1, TARGET); t1 += s1; t2 += s2
+        lines.append(f"{c['client']} & {c['n_train']:,} & {s1} & {s2} \\\\\n".replace(",", "{,}") if c["n_train"] >= 1000 else f"{c['client']} & {c['n_train']} & {s1} & {s2} \\\\\n")
+    lines.append(f"\\midrule\n\\multicolumn{{2}}{{l}}{{Total per round}} & {t1} & {t2} \\\\\n")
+    open(f"{OUT}/A8_stepcounts.tex", "w").write(wrap(
+        "".join(lines),
+        "Per-client optimizer steps per round, AG News $\\times$ RoBERTa, seed 0: "
+        "ceil(n_train / 32) under matched epochs versus the matched-gradient-steps control.",
+        "tab:A8", "rrrr"))
 
 print("written:")
 for f in sorted(os.listdir(OUT)):
