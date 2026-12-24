@@ -23,7 +23,7 @@ Python 3.10+ with `numpy`, `pandas`, `scipy` and `matplotlib`. From the reposito
 
 ```
 python reproduce/make_figures.py   # Figures 1-7, written to figures/
-python reproduce/make_tables.py    # appendix tables A1, A2, A3, B1 and B2, written to tables/
+python reproduce/make_tables.py    # appendix tables A1, A2, A3, B1 and B2, written to tables/ (they match the paper)
 ```
 
 Both scripts read `results.jsonl` and `manifest.csv` and stop with an error if either is missing. Every effect size is recomputed from the log. `make_figures.py` prints the Figure 1 correlation (Spearman rho = -0.867, p = 0.0025 on the nine cells).
@@ -39,7 +39,7 @@ Training runs use the code in `fedalign/`; the run configuration of every report
 
 Every result reported in the paper comes from the runs marked `done` in `manifest.csv`. `fedalign/confirm.py`, the `fedavg_wscale` aggregation rule and the four additional backbones in `fedalign/core.py` belong to a confirmatory replication in progress and support no claim in the paper.
 
-The public repository began as a single snapshot (2026-08-14); later changes are in the git history.
+The repository began as a single snapshot (2026-08-14). On 2026-12-24 the result log and manifest were replaced by the live files, which add 14 appendix control runs completed after the snapshot (LoRA rank 4 and 16, and K = 50); see the last entry of `deviations.md`. `manifest.csv` lists 327 completed runs. Its `deferred` rows are the confirmatory replication in progress and support no claim in the paper.
 
 ## Citation
 

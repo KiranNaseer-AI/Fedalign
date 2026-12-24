@@ -64,7 +64,7 @@ def eff(d, b, metric="clientclass_f1", algo="fedavg", tag="", alpha=0.1, minn=2)
     s = f[(f.alpha == alpha) & (f.algo == algo) & (f.tag == tag)]
     s = s.sort_values("round").drop_duplicates(["dataset", "model", "seed"], keep="last")
     fm = s[(s.dataset == d) & (s.model == b)].set_index("seed")[col]
-    ct = tag if tag in ("mstep", "fullsize") else ""
+    ct = tag if tag in ("mstep", "fullsize", "K50") else ""
     c = f[(f.alpha == alpha) & (f.algo == "fedavg") & (f.tag == ct)]
     c = c.sort_values("round").drop_duplicates(["dataset", "model", "seed"], keep="last")
     cnn = c[(c.dataset == d) & (c.model == "textcnn")].set_index("seed")[col]
@@ -160,6 +160,8 @@ ABL = [("rank4", "agnews", "roberta", "fedavg", "LoRA rank 4"),
        ("beta0.1", "agnews", "distilbert", "fedavgw", "FedAvgW $\\beta=0.1$"),
        ("beta0.5", "agnews", "distilbert", "fedavgw", "FedAvgW $\\beta=0.5$"),
        ("mstep", "agnews", "roberta", "fedavg", "Matched gradient steps"),
+       ("mstep", "sent140", "bertweet", "fedavg", "Matched gradient steps"),
+       ("mstep", "pubmed", "pubmedbert", "fedavg", "Matched gradient steps"),
        ("fullsize", "agnews", "roberta", "fedavg", "120k training examples")]
 lines = ["Condition & Cell & Effect & $n$ seeds \\\\\n\\midrule\n"]
 for tag, d, b, a, lab in ABL:
@@ -176,21 +178,18 @@ open(f"{OUT}/B1_ablations.tex", "w").write(wrap(
     "directional and are not used to support any claim in the main text.",
     "tab:B1", "llrr"))
 
-# ---- B2: K = 50, absolute scores only ---------------------------------------
-# A paired effect is not defined here: the K=50 runs have no K=50 baseline, so
-# comparing them against a K=10 baseline would not be a controlled comparison.
-rows = []
-for lab, tag, k in [("$K=10$ (main grid)", "", 10), ("$K=50$", "K50", 50)]:
-    r = absolute("agnews", "roberta", tag=tag)
-    if r:
-        rows.append(f"{lab} & {r['mean']:.3f} & {r['sd']:.3f} & {r['n']} \\\\\n")
-if rows:
-    open(f"{OUT}/B2_k50.tex", "w").write(wrap(
-        "Condition & Worst-client P3 & sd & $n$ \\\\\n\\midrule\n" + "".join(rows),
-        "Client-count check. Absolute worst-client scores are reported because the "
-        "$K=50$ condition has no matching $K=50$ baseline, so a paired effect is "
-        "not defined.",
-        "tab:B2", "lrrr"))
+# ---- B2: K = 50, paired against the matched K = 50 TextCNN baseline ---------
+lines = ["Condition & Worst-client P3 effect & $p$ & $n$ seeds \\\\\n\\midrule\n"]
+for lab, tag in [("$K=10$ (main grid)", ""), ("$K=50$", "K50")]:
+    c = eff("agnews", "roberta", tag=tag, minn=3)
+    if c:
+        pv = f"{c['p']:.4f}" if c["p"] < 0.001 else f"{c['p']:.3f}"
+        lines.append(f"{lab} & {fmt(c['e'])} & {pv} & {c['n']} \\\\\n")
+open(f"{OUT}/B2_k50.tex", "w").write(wrap(
+    "".join(lines),
+    "Client-count check, paired against the matched-baseline design used throughout "
+    "this paper (K=50 effects use the K=50 TextCNN baseline).",
+    "tab:B2", "lrrr"))
 
 print("written:")
 for f in sorted(os.listdir(OUT)):

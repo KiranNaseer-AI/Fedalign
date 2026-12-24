@@ -50,3 +50,21 @@ alpha = 0.05) cannot be evaluated: no alpha = 0.05 runs were completed.
 File-creation times in project storage (UTC). result log 2026-07-28 13:02;
 `alignment_table7.json` 2026-07-29 10:00; `deviations.md` 2026-07-29 10:03.
 The public repository is a single snapshot committed on 2026-08-14.
+
+2026-12-24 - Log and manifest brought up to date with the live project files (no result was changed)
+
+The public snapshot of 2026-08-14 predated the completion of the appendix control runs. The result log
+and manifest in this repository are now the live files (log last modified 2026-08-18 12:59 UTC):
+14 runs were added, all marked done: LoRA rank 4 (seeds 2-4), LoRA rank 16 (seeds 2-4), and the K = 50
+condition (RoBERTa seeds 2-4 and the five K = 50 TextCNN baseline runs). With them, rank 4, rank 16 and K = 50
+each have seeds 0-4, as reported in Appendix Tables B1 and B2 of the paper. The manifest therefore lists
+327 completed runs: the 313 of the snapshot plus these 14. The published paper states 313 completed runs;
+the correct total is 327, and the 14 additional runs are the appendix controls named above. No record present
+in the 2026-08-14 snapshot differs from the live log (checked record by record), and every effect in the main
+text and Appendix Tables A1-A3, B1 and B2 regenerates from the files here with reproduce/make_tables.py.
+The manifest also lists 90 deferred runs of the confirmatory replication in progress (unexecuted or not
+completed); they support no claim in the paper.
+Log integrity. The log is append-only and was not edited. It contains two truncated records (lines 9502 and
+9586, interrupted writes) that the analysis scripts skip, and four round records of
+agnews_roberta_fedavg_a0.1_s2_epochs_rank4_83e7ead802 (rounds 6-9) written twice after a resumed session;
+the scripts keep the last record per run and round.
