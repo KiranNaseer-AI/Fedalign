@@ -1,2 +1,5 @@
 __pycache__/
 *.pyc
+figures/
+tables/
+__pycache__/

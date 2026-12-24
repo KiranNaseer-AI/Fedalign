@@ -1,0 +1,36 @@
+cff-version: 1.2.0
+message: "If you use this code or data, please cite the paper."
+title: "FedAlign: code and run records for 'Does Perplexity Predict Protection?'"
+type: software
+authors:
+  - family-names: Naseer
+    given-names: Kiran
+  - family-names: Azhar
+    given-names: Samreen
+  - family-names: Shoaib
+    given-names: Umar
+  - family-names: Mahmood
+    given-names: Haroon
+  - family-names: Awais
+    given-names: Muhammad
+repository-code: "https://github.com/KiranNaseer-AI/Fedalign"
+preferred-citation:
+  type: article
+  title: "Does Perplexity Predict Protection? Backbone Selection for Worst-Client Fairness in Federated Parameter-Efficient Fine-Tuning"
+  authors:
+    - family-names: Naseer
+      given-names: Kiran
+    - family-names: Azhar
+      given-names: Samreen
+    - family-names: Shoaib
+      given-names: Umar
+    - family-names: Mahmood
+      given-names: Haroon
+    - family-names: Awais
+      given-names: Muhammad
+  journal: "Electronics"
+  volume: 15
+  issue: 21
+  number: 4956
+  year: 2026
+  doi: "10.3390/electronics15214956"
